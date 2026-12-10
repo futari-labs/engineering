@@ -132,6 +132,7 @@ plugins/futari/models.json                default model per role
 plugins/futari/licenses/
 tools/validate.mjs
 tools/worktrees.test.mjs
+tools/lifecycle.test.mjs
 tools/template.mjs
 .github/workflows/validate.yml
 NOTICE.md
@@ -146,6 +147,7 @@ From this engineering repository:
 ```bash
 node tools/validate.mjs
 node --test tools/worktrees.test.mjs
+node --test tools/lifecycle.test.mjs
 node --check plugins/futari/skills/bootstrap/scripts/init-project.mjs
 claude plugin validate ./plugins/futari
 claude plugin validate .
