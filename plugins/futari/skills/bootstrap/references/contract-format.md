@@ -15,7 +15,7 @@
 
 ## Contract fields
 
-Use `schemaVersion: 2`; a stable project-specific `planId` (for example `customer-search-v1`); `projectName`; and `repository` in `OWNER/REPO` form. Set `futari` to the plugin ID `futari@futarilabs`, the running plugin version, `projectPlaybook: .agents/playbooks/futari-approved-plan.md`, and `compatibilityVerified` from an actual run of the bundled `check-playbooks.mjs`. A plan with the old `pstack` block is rejected. List all frozen files in `protectedFiles`.
+Use `schemaVersion: 2`; a stable project-specific `planId` (for example `customer-search-v1`); `projectName`; and `repository` in `OWNER/REPO` form. Set `futari.version` to the Futari plugin version the plan was made with (`MAJOR.MINOR.PATCH`). Execution stops on a different major version and records a minor or patch difference. List all frozen files in `protectedFiles`.
 
 IDs are enforced by the gate: requirements `REQ-001`, evaluations `EV-001`, tasks `P-001` (prefix plus three or more digits; `JM-` task IDs are rejected). GitHub issue numbers are never task IDs. Issue and PR titles start with `P-NNN: `, for example `P-001: Implement authentication`; CI fails a PR whose title does not.
 

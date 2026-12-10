@@ -21,7 +21,7 @@ claude plugin install futari@futarilabs
 claude plugin list
 ```
 
-If the marketplace is already registered, skip its registration. Expected plugin identity:
+If the marketplace is already registered, skip its registration. If `pstack@pstack-claude` is installed, uninstall it (`claude plugin uninstall pstack@pstack-claude`): Futari bundles the same skills, and keeping both runs two routing hooks and lists every skill twice. Expected plugin identity:
 
 ```text
 futari@futarilabs
@@ -29,7 +29,12 @@ futari@futarilabs
 
 ### Upgrading from 1.x
 
-Futari 2.0 no longer depends on pstack. If `pstack@pstack-claude` is installed, uninstall it (`claude plugin uninstall pstack@pstack-claude`), or every session runs two routing hooks and lists every skill twice. Your `pstack-models.md` sheet keeps working unchanged. Projects bootstrapped by 1.x carry a `pstack` block in `.futari/plan.json` that the 2.0 gate rejects; they are not migrated, so finish them with 1.x or re-plan.
+Futari 2.0 bundles the skills it used to take from pstack, and your `pstack-models.md` sheet keeps working unchanged.
+
+A project bootstrapped by 1.x is not migrated. Its frozen playbook and `CLAUDE.md` invoke the separate pstack plugin's `poteto-mode`, and its plan has `schemaVersion: 1`. `/futari:bootstrap` and `/futari:execute` in 2.0 detect this and stop. Either:
+
+- **Finish it on 1.x.** Keep futari 1.1.0 and pstack installed, and do not run `claude plugin update futari@futarilabs`, until the project is done.
+- **Re-plan it on 2.0.** Move the 1.x Futari files out of the repository: `.futari/`, `.agents/playbooks/futari-approved-plan.md`, `docs/futari/`, `.github/workflows/futari-contract.yml`, and the block between `<!-- FUTARI_BOOTSTRAP_BEGIN -->` and `<!-- FUTARI_BOOTSTRAP_END -->` in `CLAUDE.md`. Then run `/futari:bootstrap` and carry over the decisions you want to keep. The new plan needs its own approval.
 
 ## Start a product repository
 
@@ -148,7 +153,7 @@ From this engineering repository:
 node tools/validate.mjs
 node --test tools/worktrees.test.mjs
 node --test tools/lifecycle.test.mjs
-node --check plugins/futari/skills/bootstrap/scripts/init-project.mjs
+find plugins/futari -name '*.mjs' -print0 | xargs -0 -n1 node --check
 claude plugin validate ./plugins/futari
 claude plugin validate .
 ```

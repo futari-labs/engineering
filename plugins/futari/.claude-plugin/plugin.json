@@ -4,7 +4,6 @@
   "version": "2.0.0",
   "homepage": "https://github.com/futari-labs/engineering",
   "repository": "https://github.com/futari-labs/engineering",
-  "license": "MIT",
   "description": "Interactive engineering bootstrap, eval-first approval, and approved execution, with the poteto-mode skills, playbooks, and agents bundled in.",
   "author": {
     "name": "Futari Labs"
