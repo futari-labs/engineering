@@ -1,13 +1,13 @@
 # Futari Labs Engineering
 
-Reusable interactive engineering planning and approved pstack execution workflows for [futari-labs/engineering](https://github.com/futari-labs/engineering).
+Reusable interactive engineering planning and approved execution workflows for [futari-labs/engineering](https://github.com/futari-labs/engineering).
 
 | Claude Code command | What it does |
 | --- | --- |
 | `/futari:bootstrap` | Interactive product discovery, architecture, executable evaluations, independent review, task design, and a **native terminal approval card**. |
-| `/futari:execute` | Verifies the approved contract and passes eligible work to the actual installed pstack skills and project playbook. |
+| `/futari:execute` | Verifies the approved contract and runs eligible work through the bundled poteto-mode skills and the project playbook. |
 
-Futari is a companion to [Michael Denyer's pstack](https://github.com/michael-denyer/pstack-claude), not a copy of it. This release keeps the existing cross-marketplace dependency `pstack@pstack-claude`.
+The plugin also bundles the poteto-mode skills, playbooks, and agents, forked from [pstack](https://github.com/michael-denyer/pstack-claude) for Claude Code. Bootstrap and execute invoke them; see [Bundled skills](#bundled-skills).
 
 ## Install once per developer
 
@@ -16,20 +16,20 @@ Requirements: Claude Code, Git, Node.js **22+**, and a supported Claude account/
 Run in your normal terminal:
 
 ```bash
-claude plugin marketplace add michael-denyer/pstack-claude
 claude plugin marketplace add futari-labs/engineering
 claude plugin install futari@futarilabs
 claude plugin list
 ```
 
-If a marketplace is already registered, skip its registration. The Futari plugin declares pstack as a dependency, so Claude Code can install pstack automatically when its marketplace is registered and dependency resolution is permitted. Verify both plugins are enabled; dependency installation has not been verified on every Claude Code version.
-
-Expected plugin identities:
+If the marketplace is already registered, skip its registration. Expected plugin identity:
 
 ```text
 futari@futarilabs
-pstack@pstack-claude
 ```
+
+### Upgrading from 1.x
+
+Futari 2.0 no longer depends on pstack. If `pstack@pstack-claude` is installed, uninstall it (`claude plugin uninstall pstack@pstack-claude`), or every session runs two routing hooks and lists every skill twice. Your `pstack-models.md` sheet keeps working unchanged. Projects bootstrapped by 1.x carry a `pstack` block in `.futari/plan.json` that the 2.0 gate rejects; they are not migrated, so finish them with 1.x or re-plan.
 
 ## Start a product repository
 
@@ -54,7 +54,7 @@ For existing work:
 /futari:bootstrap resume
 ```
 
-The planning artifacts are stored in each product repository, principally `docs/futari/`, `.futari/plan.json`, `.agents/playbooks/futari-approved-plan.md`, and evaluation files. A per-project `CLAUDE.md` explains the contract. Project instructions keep pstack's automatic session routing off during interactive discovery.
+The planning artifacts are stored in each product repository, principally `docs/futari/`, `.futari/plan.json`, `.agents/playbooks/futari-approved-plan.md`, and evaluation files. A per-project `CLAUDE.md` explains the contract. A project `.claude/pstack-models.md` sheet with `session hook: off` keeps the bundled routing hook quiet during interactive discovery.
 
 ## Approve in the terminal — no manual approval commands
 
@@ -68,7 +68,7 @@ After the design documents and evaluations have been reviewed and the proposed c
 
 It then uses Claude Code's **native `AskUserQuestion` interface** to ask:
 
-- **Approve plan** — record the reviewed contract and permit the approved pstack handoff
+- **Approve plan** — record the reviewed contract and permit the approved execution handoff
 - **Request changes** — continue design; approve only after another reviewed commit
 - **Not now** — leave the plan unapproved
 
@@ -86,7 +86,7 @@ Inside the same product repository:
 /futari:execute
 ```
 
-The skill verifies the frozen plan and pstack compatibility, reconciles existing issues/PRs/worktrees, and invokes the actual pstack skills and repository-specific playbook. It begins with an integrated vertical slice before running independent tasks in parallel, at most 5 concurrent agents (workers and reviewers) by default, or up to 8 when the human chose more during bootstrap. Each task carries requirement, evaluation, scope, and verification identifiers into its issue, worker brief, PR, and evidence.
+The skill verifies the frozen plan and the Futari version it was approved with, reconciles existing issues/PRs/worktrees, and invokes the bundled `futari:poteto-mode` skill with the repository-specific playbook. It begins with an integrated vertical slice before running independent tasks in parallel, at most 5 concurrent agents (workers and reviewers) by default, or up to 8 when the human chose more during bootstrap. Each task carries requirement, evaluation, scope, and verification identifiers into its issue, worker brief, PR, and evidence.
 
 Resume a later session with the same `/futari:execute` command. The executor must not regenerate approval or silently weaken the contract to make checks pass.
 
@@ -104,22 +104,37 @@ Requirements are `REQ-001`, evaluations `EV-001`, and implementation tasks `P-00
 
 A session is identified by its Claude Code session ID together with its process ID and start time, so a second live process resuming the same session ID cannot take over a task. An acquire records its intent before creating the worktree, so a crash in between is recovered rather than leaving the task stuck.
 
-Removal happens only when every check passes. The remote is queried before the repository-wide lock is taken, and the local checks run again under the lock immediately before a plain `git worktree remove`, which also requires that HEAD has not moved. The worktree must have a valid Futari ownership record for the current plan and task. It must not be the primary worktree, locked, in use (active record of a live session, a process working in it, or a Claude Code chat started in it), or carrying staged, modified, untracked, or valuable ignored files (anything that is not itself a build or cache directory, such as `.env`, even inside a tracked `build/`). Edits hidden by assume-unchanged, skip-worktree, or a stale fsmonitor also block removal. It must have no initialized submodules or nested repositories, and no commits that only it reaches (its HEAD, its HEAD reflog, or per-worktree refs). Its HEAD must be confirmed on the live remote branch or PR head ref with `git ls-remote`, not inferred from local remote-tracking refs. A task worktree must also contain its committed evidence file. The checks follow pstack's `worktree-cleanup` playbook; pstack's `worktree-audit.mjs` runs afterwards as a read-only cross-check, and its suggestions never authorize a deletion. If a worktree's directory has disappeared, its metadata is cleared only when its index holds nothing staged and its HEAD is on the live remote; a moved directory with staged work is reported as `missing` so `git worktree repair` still works. The helper never uses `--force`, `rm -rf`, stash, branch deletion, or `git worktree prune`.
+Removal happens only when every check passes. The remote is queried before the repository-wide lock is taken, and the local checks run again under the lock immediately before a plain `git worktree remove`, which also requires that HEAD has not moved. The worktree must have a valid Futari ownership record for the current plan and task. It must not be the primary worktree, locked, in use (active record of a live session, a process working in it, or a Claude Code chat started in it), or carrying staged, modified, untracked, or valuable ignored files (anything that is not itself a build or cache directory, such as `.env`, even inside a tracked `build/`). Edits hidden by assume-unchanged, skip-worktree, or a stale fsmonitor also block removal. It must have no initialized submodules or nested repositories, and no commits that only it reaches (its HEAD, its HEAD reflog, or per-worktree refs). Its HEAD must be confirmed on the live remote branch or PR head ref with `git ls-remote`, not inferred from local remote-tracking refs. A task worktree must also contain its committed evidence file. The checks follow the bundled `worktree-cleanup` playbook; the bundled `worktree-audit.mjs` runs afterwards as a read-only cross-check, and its suggestions never authorize a deletion. If a worktree's directory has disappeared, its metadata is cleared only when its index holds nothing staged and its HEAD is on the live remote; a moved directory with staged work is reported as `missing` so `git worktree repair` still works. The helper never uses `--force`, `rm -rf`, stash, branch deletion, or `git worktree prune`.
+
+## Bundled skills
+
+Bootstrap and execute invoke these through the Skill tool, and you can also run any of them directly, as in `/futari:poteto-mode` or `/futari:interrogate`:
+
+- `poteto-mode` routes a task to one of its playbooks (feature, bug fix, refactoring, eval, prototype, shipping, worktree cleanup, and more) and runs the other skills as the steps need them. Execute hands the approved plan to it.
+- Design and review: `architect`, `interrogate`, `thermos`, `arena`, `swarm`, `blast-radius`, `how`, `why`. Bootstrap uses `architect` for the design sketch and `interrogate` for the independent review.
+- Code and prose quality: `tdd`, `deslop`, `no-comments`, `unslop`, `technical-writing`, the `principle-*` leaves, and the rest under `plugins/futari/skills/`.
+- Agents: `futari:poteto-agent`, `futari:comment-sicko`, and the two thermo-nuclear review subagents.
+- A SessionStart hook that injects the poteto-mode routing mandate unless the model sheet says `session hook: off`. `/futari:setup-pstack` writes the sheet, which keeps its `pstack-models.md` name.
+
+They are a hard fork of the pstack Claude Code port 0.9.145, with support for other runtimes removed and references moved to the `futari:` namespace. Skill names and content are otherwise unchanged. See [NOTICE.md](NOTICE.md) for attribution and licenses.
 
 ## Plugin layout
 
 ```text
 .claude-plugin/marketplace.json
 plugins/futari/.claude-plugin/plugin.json
-plugins/futari/skills/bootstrap/SKILL.md
-plugins/futari/skills/bootstrap/scripts/init-project.mjs
-plugins/futari/skills/bootstrap/assets/repo-template.json
-plugins/futari/skills/bootstrap/references/
-plugins/futari/skills/execute/SKILL.md
+plugins/futari/skills/bootstrap/          Futari: interactive planning and approval
+plugins/futari/skills/execute/            Futari: approved execution
+plugins/futari/skills/<bundled>/          poteto-mode and the other bundled skills
+plugins/futari/agents/                    bundled subagent definitions
+plugins/futari/hooks/                     SessionStart routing hook
+plugins/futari/models.json                default model per role
+plugins/futari/licenses/
 tools/validate.mjs
 tools/worktrees.test.mjs
 tools/template.mjs
 .github/workflows/validate.yml
+NOTICE.md
 ```
 
 The bootstrap initializer copies the files stored in `repo-template.json` into the project and appends the Futari block to `CLAUDE.md`. To edit those files, run `node tools/template.mjs unpack <dir>`, edit them, then `node tools/template.mjs pack <dir>`. Projects bootstrapped by older versions are not migrated.
@@ -142,11 +157,11 @@ To test against local source instead of installed plugin cache:
 claude --plugin-dir ./plugins/futari
 ```
 
-Try both **Request changes** (must not produce an approval file) and **Approve plan** (must record and verify only the reviewed contract). A passing structural CI workflow does not prove the terminal UI or pstack integration works.
+Try both **Request changes** (must not produce an approval file) and **Approve plan** (must record and verify only the reviewed contract). A passing structural CI workflow does not prove the terminal UI or the skill handoff works.
 
 ## Publish updates
 
-This is plugin version **1.1.0**. After merging changes to the GitHub repository, existing users can run:
+This is plugin version **2.0.0**. After merging changes to the GitHub repository, existing users can run:
 
 ```bash
 claude plugin marketplace update futarilabs
@@ -165,7 +180,7 @@ Worktree cleanup is deliberately conservative, so some worktrees are kept and re
 
 - Liveness is checked with process IDs on this machine. A worktree held by a session on another host, or by a runtime that sets no `CLAUDE_PID`, stays in use until the user confirms that session ended and the coordinator runs `acquire --adopt`.
 - Worktrees with initialized submodules are always kept, because Git refuses to remove them without `--force`.
-- An ignored build or cache directory (`node_modules/`, `dist/`, and so on) is treated as rebuildable as a whole, as in pstack. A nested repository with local-only commits inside one would be deleted with it.
+- An ignored build or cache directory (`node_modules/`, `dist/`, and so on) is treated as rebuildable as a whole, as in `worktree-audit.mjs`. A nested repository with local-only commits inside one would be deleted with it.
 - The "chat started here" check covers Claude Code transcripts only. A pinned chat that runs in a Futari worktree without a live process, and was started elsewhere, is not detected.
 - An acquire interrupted during checkout leaves its worktree locked; Futari reports it and never unlocks it.
 - The helper needs `ps`, or `/proc` on Linux, to read process start times; without either, it changes nothing and exits.

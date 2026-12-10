@@ -15,3 +15,4 @@ jobs:
       - run: node tools/validate.mjs
       - run: node --test tools/worktrees.test.mjs
       - run: node --check plugins/futari/skills/bootstrap/scripts/init-project.mjs
+      - run: find plugins/futari -name '*.mjs' -not -path '*/node_modules/*' -print0 | xargs -0 -n1 node --check
