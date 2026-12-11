@@ -15,7 +15,7 @@
 
 ## Contract fields
 
-Use `schemaVersion: 1`; a stable project-specific `planId` (for example `customer-search-v1`); `projectName`; and `repository` in `OWNER/REPO` form. Set `pstack` to the observed plugin ID/version, `.agents/playbooks/futari-approved-plan.md`, and a compatibility result actually obtained from the installed checker. List all frozen files in `protectedFiles`.
+Use `schemaVersion: 2`; a stable project-specific `planId` (for example `customer-search-v1`); `projectName`; and `repository` in `OWNER/REPO` form. Set `futari.version` to the Futari plugin version the plan was made with (`MAJOR.MINOR.PATCH`). Execution stops on a different major version and records a minor or patch difference. List all frozen files in `protectedFiles`.
 
 IDs are enforced by the gate: requirements `REQ-001`, evaluations `EV-001`, tasks `P-001` (prefix plus three or more digits; `JM-` task IDs are rejected). GitHub issue numbers are never task IDs. Issue and PR titles start with `P-NNN: `, for example `P-001: Implement authentication`; CI fails a PR whose title does not.
 
@@ -48,7 +48,7 @@ One PR represents one task. Use a separate task for shared foundations before pa
 
 ## Frozen files and approval
 
-The supplied gate freezes the plan index, seven design/handoff documents, root `CLAUDE.md`, project model/routing sheet, project playbook, gate and CI scripts, and contract CI workflow. Include the actual eval definitions, golden fixtures, scoring/threshold files, and any additional critical test configuration in `protectedFiles` before approval. Do not freeze volatile run logs or product source that must change during implementation.
+The supplied gate freezes the plan index, seven design/handoff documents (`HANDOFF.md` among them), root `CLAUDE.md`, project model/routing sheet, project playbook, gate and CI scripts, and contract CI workflow. Include the actual eval definitions, golden fixtures, scoring/threshold files, and any additional critical test configuration in `protectedFiles` before approval. Do not freeze volatile run logs or product source that must change during implementation.
 
 The approval operation, run only after the human's card selection, checks that every protected input matches its committed HEAD bytes, then records a SHA-256 digest and commit. Commit the resulting approval record separately and put this baseline on the default branch before implementation PRs. A changed protected file needs a deliberate new revision and approval, never a worker's automatic hash refresh.
 

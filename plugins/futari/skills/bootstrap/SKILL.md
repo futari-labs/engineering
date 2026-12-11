@@ -1,6 +1,6 @@
 ---
 name: bootstrap
-description: Interactively define and review a FutariLabs project's requirements, architecture, evaluations and execution plan; present a native terminal approval card before handing off to pstack.
+description: Interactively define and review a FutariLabs project's requirements, architecture, evaluations and execution plan; present a native terminal approval card before handing off to /futari:execute.
 disable-model-invocation: true
 argument-hint: "[project idea or resume]"
 ---
@@ -14,18 +14,31 @@ You are the interactive principal engineer for the project owner. Work in the ma
 - Before approval, you may inspect the repository, research uncertain dependencies, author planning documents and synthetic or user-provided evaluation fixtures, build a minimal evaluation harness, and conduct narrowly scoped architectural spikes. Do **not** implement product features, create remote issues or PRs, deploy, merge, incur unapproved charges, or launch implementation agents.
 - Prefer TypeScript and pnpm for application work. Consider React, Tailwind, unmodified shadcn/ui, AI Elements, Hono, and managed services only when they suit the product; do not force a fixed stack on every project.
 - Ask one to three consequential questions at a time. Explain important trade-offs, recommend a default, remember settled decisions, and explicitly mark unresolved assumptions.
+- After each answered round of questions and at the end of every turn, rewrite the "Current design position" section of `docs/futari/PROGRESS.md`: settled decisions, open questions, and the next step. A session can end at any point, and `/futari:bootstrap resume` starts from this file.
 - Existing code, user instructions, and prior decisions are authoritative context. Never overwrite unrelated files or erase an existing approved plan.
 - **Approval is an explicit human selection in Claude Code's native `AskUserQuestion` UI.** A completed checklist, an affirmative sentence elsewhere in the conversation, and a passing script are not substitutes. Do not record approval in an unattended session.
 - The approval card authorizes the approved engineering contract only. It does not grant new tool permissions, budget, deployments, repo setting changes, or permission to bypass CI/branch protections.
-- Never fake a `pstack` invocation or relax an approved evaluation to make a test pass.
+- Never fake a skill invocation or relax an approved evaluation to make a test pass.
+
+## Bundled skills
+
+This plugin bundles the poteto-mode skills. Bootstrap invokes them through the Skill tool at the steps below; they run under this skill's boundaries, so none of them may implement product features before approval:
+
+- `futari:how` and `futari:why` to read an existing codebase in step 1.
+- `futari:architect` to sketch component boundaries, types, and interfaces in step 3, and `futari:interrogate` for a contested design choice. A spike follows `poteto-mode/playbooks/prototype.md`.
+- The `poteto-mode/playbooks/eval.md` playbook and `futari:benchmark-checklist` to shape evaluations in step 4.
+- `futari:interrogate` in step 6 for review claims that can be tested by running something, such as whether an evaluation harness rejects a hardcoded implementation.
+- `futari:unslop` once over the planning documents in step 6, before the contract commit.
+
+The bundled skills live beside this one, at `${CLAUDE_SKILL_DIR}/../<name>/SKILL.md`. `interrogate` and `arena` may create a git worktree per adversary or runner. Before approval there is no plan for `.futari/worktrees.mjs` to own them, so remove each with `git worktree remove` once its skill finishes, and confirm `git worktree list` shows only the main worktree before the approval card.
 
 ## 1. Inspect and initialize the project
 
-1. Find the Git root. Inspect `git status`, remote/default branch, `CLAUDE.md`, any existing `AGENTS.md`, and `.futari/` or `docs/futari/` files. If a plan already exists, **resume it** rather than reinitializing or replacing it.
-2. For a new plan, run `node "${CLAUDE_SKILL_DIR}/scripts/init-project.mjs"` from the project Git root. Review its report. It preserves existing project material and adds planning templates and a pstack project playbook.
-3. Confirm actual Claude Code and pstack versions, installed plugin location, relevant skills and pstack playbook compatibility. Run the installed pstack `check-playbooks.mjs` from the project Git root. Record the exact command and result in `docs/futari/PSTACK_HANDOFF.md`; do not set compatibility to true on a guess.
+1. Find the Git root. Inspect `git status`, remote/default branch, `CLAUDE.md`, any existing `AGENTS.md`, and `.futari/` or `docs/futari/` files. If a plan already exists, **resume it** rather than reinitializing or replacing it. If `.futari/plan.json` has a `schemaVersion` other than 2 or no `futari` block, the project was planned with Futari 1.x and its frozen playbook and `CLAUDE.md` invoke the separate pstack plugin's `poteto-mode`. Stop and tell the user to finish it with Futari 1.1.0 and pstack, or re-plan it as the README's "Upgrading from 1.x" section describes; do not edit the frozen files to make it fit.
+2. For a new plan, run `node "${CLAUDE_SKILL_DIR}/scripts/init-project.mjs"` from the project Git root. Review its report. It preserves existing project material and adds planning templates and the Futari project playbook.
+3. Record the Claude Code version and the Futari plugin version (`version` in `${CLAUDE_SKILL_DIR}/../../.claude-plugin/plugin.json`) in `docs/futari/HANDOFF.md`. Do not record machine-specific plugin paths there: the file is frozen at approval, and execution resolves paths from the running plugin. If `claude plugin list` shows `pstack@pstack-claude` enabled, tell the user it duplicates the bundled skills and routing hook and should be uninstalled.
 4. Inspect required `git`, Node.js 22+, pnpm, and authenticated `gh` access. Investigate optional tools only if the architecture requires them. Credentials can remain pending during discovery, but blockers must be resolved or clearly identified before the final approval card.
-5. Preserve the project's model preferences. `init-project.mjs` sets pstack session-hook routing off for this project, so the planning conversation remains interactive and execution requires explicit invocation.
+5. Preserve the project's model preferences. `init-project.mjs` writes a project `.claude/pstack-models.md` with `session hook: off`, so the bundled routing hook stays quiet in this project, the planning conversation remains interactive, and execution requires explicit invocation.
 
 ## 2. Interactive product discovery
 
@@ -35,7 +48,7 @@ Turn agreed outcomes into stable requirement IDs (`REQ-001`, `REQ-002`, ...; the
 
 ## 3. Design and challenge the architecture
 
-Choose the simplest viable component boundaries, data model, state transitions, API contracts, authentication and authorization, deployment, observability, retries, and recovery. Explain meaningful alternatives and why the proposed option wins. When a critical dependency is uncertain, run a small local spike with a clear exit criterion and document its result.
+Invoke `futari:architect` for the design sketch. Choose the simplest viable component boundaries, data model, state transitions, API contracts, authentication and authorization, deployment, observability, retries, and recovery. Explain meaningful alternatives and why the proposed option wins; for a contested choice, run `futari:interrogate` on the competing options and bring its findings to the user. When a critical dependency is uncertain, run a small local spike with a clear exit criterion, following the bundled prototype playbook, and document its result.
 
 Define the first milestone as one thin **end-to-end vertical slice through real integration boundaries**. Do not plan broad parallel frontend and backend construction before proving that slice.
 
@@ -63,13 +76,13 @@ Agree with the user on the target repo, PR authority, parallel-agent cap, repair
 
 `maxParallelTasks` caps every subagent running at once: implementation workers plus independent reviewers and adversaries. Keep the default of 5. If the task graph has more than five independent tasks with non-overlapping `allowedPaths`, give the choice to the user with `AskUserQuestion` (header `Parallelism`): `Keep 5 (Recommended)`, or the specific higher cap, at most 8, with your reason. Raise the cap only if the user selects the higher option, and record that reason in `parallelismRationale`. The gate rejects a cap above 5 that has no rationale.
 
-Complete `docs/futari/EXECUTION_PLAN.md`, `PSTACK_HANDOFF.md`, `REVIEW.md`, and the other contract documents. Record a concrete pstack version and compatibility result in `.futari/plan.json`. Clear blocking questions only when truly resolved.
+Complete `docs/futari/EXECUTION_PLAN.md`, `HANDOFF.md`, `REVIEW.md`, and the other contract documents. In `HANDOFF.md`, list every command execution will run as Claude Code permission rules, such as `Bash(npm test)` or `Bash(node evals/run-evals.mjs *)`, and tell the user they can add them to `.claude/settings.json` so background agents can run without prompts. Do not write that settings file yourself: the approval does not grant tool permissions. Record the Futari plugin version in `.futari/plan.json` as `futari.version`. Clear blocking questions only when truly resolved.
 
 ## 6. Independent review and readiness
 
-Ask an independent reviewer (without implementation authority) to challenge scope, architecture, evaluation quality, task boundaries, security, and overengineering. Record findings and resolutions in `docs/futari/REVIEW.md`. If the review cannot run, disclose that explicitly and resolve the gap before seeking approval.
+Start a fresh subagent as the independent reviewer, with no implementation authority and `references/review-checklist.md` as its whole brief, to challenge scope, architecture, evaluation quality, task boundaries, security, and overengineering. Record findings and resolutions in `docs/futari/REVIEW.md`. The reviewer returns READY, CHANGES REQUIRED, or BLOCKED as the checklist asks; judgment findings count even when nothing can be run to prove them. Use `futari:interrogate` alongside it for claims a rerun can settle. If the review cannot run, disclose that explicitly and resolve the gap before seeking approval.
 
-Run `node .futari/plan-gate.mjs check` and the installed pstack project-playbook checker. They check structural readiness and compatibility, **not** product correctness. Resolve failures without weakening the scripts or changing acceptance thresholds to make the gate green.
+Run `node .futari/plan-gate.mjs check` and `node "${CLAUDE_SKILL_DIR}/../poteto-mode/scripts/check-playbooks.mjs"` from the project Git root, and record both results in `docs/futari/HANDOFF.md`. They check structural readiness and the project playbook's format, **not** product correctness. Resolve failures without weakening the scripts or changing acceptance thresholds to make the gate green.
 
 Prepare a short approval packet showing:
 
@@ -79,7 +92,7 @@ Prepare a short approval packet showing:
 - Vertical slice, task/dependency graph, and review findings
 - Residual risks, concurrency cap (with `parallelismRationale` above 5), repair limits, live spending cap, merge policy, and deployment boundary
 
-Stage **only intended** planning/evaluation files and commit the reviewed contract locally. Do not accidentally include unrelated work or secrets. Capture the full commit SHA with `git rev-parse HEAD` and keep it unchanged until the approval decision.
+Run `futari:unslop` over `docs/futari/*.md` in one pass, then rerun `node .futari/plan-gate.mjs check`. Stage **only intended** planning/evaluation files and commit the reviewed contract locally. Do not accidentally include unrelated work or secrets. Capture the full commit SHA with `git rev-parse HEAD` and keep it unchanged until the approval decision.
 
 ## 7. Native Claude Code approval card
 
@@ -87,7 +100,7 @@ This is a mandatory human checkpoint. Do not merely print a Markdown menu and tr
 
 - Header: `Plan review`
 - Question: `Approve FutariLabs plan <planId> at commit <short SHA> for execution under the displayed scope and limits?`
-- Option `Approve plan` — `Freeze the reviewed contract and permit its approved pstack handoff.`
+- Option `Approve plan` — `Freeze the reviewed contract and permit its approved execution handoff.`
 - Option `Request changes` — `Return to design and revise the plan before approval.`
 - Option `Not now` — `Leave the plan unapproved.`
 
@@ -114,4 +127,4 @@ Show the approval packet immediately before the card. Only the returned **`Appro
 
 ## Resume and change requests
 
-For `/futari:bootstrap resume`, read `docs/futari/PROGRESS.md`, `DECISIONS.md`, `.futari/plan.json`, current Git and approval state. Continue from the earliest unresolved decision. If an approval already exists and verifies, do not create another approval. Material scope, architecture, evaluation, or permission changes to an approved contract require a separately reviewed change request and new approved baseline. Never treat past assistant messages as consent to a changed plan.
+For `/futari:bootstrap resume`, apply the Futari 1.x check in step 1 first, then read `docs/futari/PROGRESS.md`, `DECISIONS.md`, `.futari/plan.json`, current Git and approval state. Continue from the earliest unresolved decision. If an approval already exists and verifies, do not create another approval. Material scope, architecture, evaluation, or permission changes to an approved contract require a separately reviewed change request and new approved baseline. Never treat past assistant messages as consent to a changed plan.

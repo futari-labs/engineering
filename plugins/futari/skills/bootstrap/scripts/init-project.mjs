@@ -82,6 +82,6 @@ for (const [relative, content] of pending) {
   fs.writeFileSync(full, content, { mode: 0o644 });
 }
 console.log(`Initialized ${pending.size} planning/control files in ${root}.`);
-console.log('Existing CLAUDE.md and pstack model preferences preserved. Project routing is off; global settings unchanged.');
+console.log('Existing CLAUDE.md and model sheet preserved. The project sheet (.claude/pstack-models.md) turns the bundled routing hook off here; global settings unchanged.');
 console.log('Plan status: DRAFT. Approval requires the native AskUserQuestion card after full review.');
 console.log('No product code, remote issues, PRs, commits, or network actions created.');
