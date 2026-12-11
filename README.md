@@ -70,6 +70,10 @@ For existing work:
 
 The planning artifacts are stored in each product repository, principally `docs/futari/`, `.futari/plan.json`, `.agents/playbooks/futari-approved-plan.md`, and evaluation files. A per-project `CLAUDE.md` explains the contract. A project `.claude/pstack-models.md` sheet with `session hook: off` keeps the bundled routing hook quiet during interactive discovery.
 
+## Build the next feature
+
+When a plan is finished, or you want to change it, run `/futari:bootstrap` again with what to add, for example `/futari:bootstrap add a --version flag`. Bootstrap plans it as the next plan on a branch. It carries the earlier requirements and evaluations forward, marks finished tasks done, asks the same kind of questions, and shows the approval card for the replacement. It then opens a PR titled `PLAN: <planId>`. The contract check accepts it only if the new contract was approved on that branch and the checker itself is unchanged. Merge it, then run `/futari:execute`.
+
 ## Approve in the terminal — no manual approval commands
 
 After the design documents and evaluations have been reviewed and the proposed contract committed locally, Futari runs its readiness checks and shows a concise summary of:
