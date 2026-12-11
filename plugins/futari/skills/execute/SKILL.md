@@ -37,9 +37,21 @@ Show the actual loaded skill/playbook and plan digest once, then proceed. Readin
 - Dispatch workers, reviewers, and adversaries as foreground subagents; to run several at once, start them in one message. A background agent cannot show a permission prompt, so any command not already allowed fails inside it and the task stalls. Use background dispatch only for a task whose commands (its `verificationCommands`, `git`, `gh`, and `node .futari/...`) the user has already allowed, as listed in `docs/futari/HANDOFF.md`. If an agent reports a refused command, rerun its work in the foreground rather than marking the task blocked.
 - Use the approved eval definitions, fixtures, thresholds, and commands. Record actual outputs/links and code revision. A missing live dependency or an inconclusive result does not pass.
 - Each PR uses `docs/futari/templates/pr-body.md`, one task ID, the plan ID, requirement/eval references, and `.futari/evidence/<TASK>.md`. Preserve its exact marker fields, including `Tested-Commit:` and `Verdict:`. Commit code before checks, then add an evidence-only commit. Only that task's evidence and PROGRESS.md may differ since the tested revision; rerun checks when any other inputs change.
-- Branch pushes, PR creation, merging, deployments, external charges, and repository settings obey the approved permissions. `mergePolicy: manual` stops at verified merge-ready PRs and identifies dependent work waiting for merge. `after-required-checks` permits merging only after required CI and independent review pass on the actual merge candidate. Do not enable admin bypass, disable required checks, or change branch protection.
+- Branch pushes, PR creation, merging, deployments, external charges, and repository settings obey the approved permissions. `mergePolicy: manual` never merges: once every eligible task is merged or waiting at a verified merge-ready PR, wait in this session for the human to merge, as described under Waiting for merges. `after-required-checks` permits merging only after required CI and independent review pass on the actual merge candidate. Do not enable admin bypass, disable required checks, or change branch protection.
 - Update `PROGRESS.md` with task-to-issue-to-PR mappings, statuses, tested revisions, blockers, and the next eligible task. Use PR/CI/Git evidence as the authority when the ledger is stale.
 - For a material contradiction, new scope, eval weakening, protected-file change, or a missing permission, write a concise change request with impact and recommendation; continue only unrelated approved work. Never regenerate the approval to get through CI.
+
+## Waiting for merges
+
+When nothing can proceed until the human merges, do not end the run. List the PRs to merge with their links and what each unblocks. Then start one background command, with the Bash tool's `run_in_background`, that exits as soon as any of them leaves the open state:
+
+```bash
+while :; do for n in <PR numbers>; do s=$(gh pr view "$n" --json state -q .state) || { echo "gh failed for PR #$n"; exit 1; }; [ "$s" != OPEN ] && { echo "PR #$n $s"; exit 0; }; done; sleep 60; done
+```
+
+If it exits because `gh` failed, check the PR number and `gh auth status`, then start the wait again. When it reports a PR that is no longer open, re-run `node .futari/plan-gate.mjs verify`, fetch, reconcile issues, PRs, and worktrees, release finished worktrees, and continue with newly eligible tasks. When no task remains, go to the completion check. A PR closed without merging is a blocker to report, not a merge. Repeat until the completion condition is met. If the session ends while waiting, a later `/futari:execute` resumes from GitHub state.
+
+The PR that finishes the last remaining task records in `docs/futari/PROGRESS.md` that the plan is complete once it merges, with the completion check that will confirm it. The default branch then carries the final ledger without a commit outside a task PR.
 
 ## Completion and resumption
 
@@ -47,4 +59,4 @@ Do not stop just because an agent says it finished. Reconcile the approved requi
 
 Before every final report, including a pause, run `node .futari/worktrees.mjs sweep`, then the bundled `${CLAUDE_SKILL_DIR}/../poteto-mode/scripts/worktree-audit.mjs` as a read-only cross-check. Report the worktrees removed and each retained worktree with its reason code.
 
-Report completion only when the contract's completion condition is met. If waiting on manual merge or unavailable credentials, state the exact remaining human action and preserve a resume point. A fresh session resumes with `/futari:execute`; re-run the entry gate and reconcile existing work before creating anything.
+Report completion only when the contract's completion condition is met. Stop before completion only for a blocker such as unavailable credentials, a closed PR, or a missing permission, or when the user ends the wait. State the exact remaining human action and preserve a resume point. A fresh session resumes with `/futari:execute`; re-run the entry gate and reconcile existing work before creating anything.

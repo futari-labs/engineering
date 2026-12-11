@@ -104,7 +104,7 @@ The skill verifies the frozen plan and the Futari version it was approved with, 
 
 Workers and reviewers run as foreground subagents, so Claude Code can ask you before a command it has not been allowed. To let them run unattended in the background, add the permission rules that bootstrap lists in `docs/futari/HANDOFF.md` to the project's `.claude/settings.json`; Futari never writes that file itself.
 
-Resume a later session with the same `/futari:execute` command. The executor must not regenerate approval or silently weaken the contract to make checks pass.
+With the default manual merge policy, execute never merges. When the next task needs a merge, it lists the merge-ready PRs and waits in the same session until you merge them, then carries on, through to the completion check. One `/futari:execute` runs the whole plan. Resume a later session with the same `/futari:execute` command. If you closed the session while it waited, it picks up from GitHub state. The executor must not regenerate approval or silently weaken the contract to make checks pass.
 
 ### Identifiers
 
