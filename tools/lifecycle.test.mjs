@@ -411,3 +411,17 @@ test('the contract workflow passes the PR that introduces the first baseline and
   assert.equal(second.status, 0, second.stderr);
   assert.match(second.stdout, /PASS lifecycle-v1\/P-001/);
 });
+
+test('init --refresh-controls rewrites only the checker files, and only in an existing project', () => {
+  const r = readyRepo('refresh');
+  r.write('.futari/ci-check.mjs', '// an older checker\n');
+  const spec = r.read('docs/futari/PRODUCT_SPEC.md');
+  assert.match(r.ok('node', [INIT, '--refresh-controls']), /Refreshed from the plugin template: \.futari\/ci-check\.mjs/);
+  assert.ok(r.read('.futari/ci-check.mjs').includes('function planPr('), 'current checker restored');
+  assert.equal(r.read('docs/futari/PRODUCT_SPEC.md'), spec, 'planning docs untouched');
+  assert.match(r.ok('node', [INIT, '--refresh-controls']), /already match/);
+  const empty = repo('refresh-empty');
+  const result = empty.run('node', [INIT, '--refresh-controls']);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /No Futari plan here/);
+});

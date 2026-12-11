@@ -45,6 +45,10 @@ A project bootstrapped by 1.x is not migrated. Its frozen playbook and `CLAUDE.m
   Switch back with `claude plugin marketplace remove futarilabs` and `claude plugin marketplace add futari-labs/engineering`.
 - **Re-plan it on 2.0.** Move the 1.x Futari files out of the repository: `.futari/`, `.agents/playbooks/futari-approved-plan.md`, `docs/futari/`, `.github/workflows/futari-contract.yml`, and the block between `<!-- FUTARI_BOOTSTRAP_BEGIN -->` and `<!-- FUTARI_BOOTSTRAP_END -->` in `CLAUDE.md`. Then run `/futari:bootstrap` and carry over the decisions you want to keep. The new plan needs its own approval.
 
+### Upgrading from 2.0
+
+Nothing to do for plans in progress: 2.1 records the minor version difference and continues. The first next plan in a project bootstrapped with 2.0.0 also refreshes the project's contract checker. That project's old check fails that one `PLAN:` PR by design, so merge it by hand; later plan PRs pass.
+
 ## Start a product repository
 
 ```bash
@@ -183,7 +187,7 @@ Try both **Request changes** (must not produce an approval file) and **Approve p
 
 ## Publish updates
 
-This is plugin version **2.0.0**. After merging changes to the GitHub repository, existing users can run:
+This is plugin version **2.1.0**. After merging changes to the GitHub repository, existing users can run:
 
 ```bash
 claude plugin marketplace update futarilabs
