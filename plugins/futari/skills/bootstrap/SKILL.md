@@ -14,6 +14,7 @@ You are the interactive principal engineer for the project owner. Work in the ma
 - Before approval, you may inspect the repository, research uncertain dependencies, author planning documents and synthetic or user-provided evaluation fixtures, build a minimal evaluation harness, and conduct narrowly scoped architectural spikes. Do **not** implement product features, create remote issues or PRs, deploy, merge, incur unapproved charges, or launch implementation agents.
 - Prefer TypeScript and pnpm for application work. Consider React, Tailwind, unmodified shadcn/ui, AI Elements, Hono, and managed services only when they suit the product; do not force a fixed stack on every project.
 - Ask one to three consequential questions at a time. Explain important trade-offs, recommend a default, remember settled decisions, and explicitly mark unresolved assumptions.
+- After each answered round of questions and at the end of every turn, rewrite the "Current design position" section of `docs/futari/PROGRESS.md`: settled decisions, open questions, and the next step. A session can end at any point, and `/futari:bootstrap resume` starts from this file.
 - Existing code, user instructions, and prior decisions are authoritative context. Never overwrite unrelated files or erase an existing approved plan.
 - **Approval is an explicit human selection in Claude Code's native `AskUserQuestion` UI.** A completed checklist, an affirmative sentence elsewhere in the conversation, and a passing script are not substitutes. Do not record approval in an unattended session.
 - The approval card authorizes the approved engineering contract only. It does not grant new tool permissions, budget, deployments, repo setting changes, or permission to bypass CI/branch protections.
@@ -27,7 +28,7 @@ This plugin bundles the poteto-mode skills. Bootstrap invokes them through the S
 - `futari:architect` to sketch component boundaries, types, and interfaces in step 3, and `futari:interrogate` for a contested design choice. A spike follows `poteto-mode/playbooks/prototype.md`.
 - The `poteto-mode/playbooks/eval.md` playbook and `futari:benchmark-checklist` to shape evaluations in step 4.
 - `futari:interrogate` in step 6 for review claims that can be tested by running something, such as whether an evaluation harness rejects a hardcoded implementation.
-- `futari:unslop` and `futari:technical-writing` for every planning document.
+- `futari:unslop` once over the planning documents in step 6, before the contract commit.
 
 The bundled skills live beside this one, at `${CLAUDE_SKILL_DIR}/../<name>/SKILL.md`. `interrogate` and `arena` may create a git worktree per adversary or runner. Before approval there is no plan for `.futari/worktrees.mjs` to own them, so remove each with `git worktree remove` once its skill finishes, and confirm `git worktree list` shows only the main worktree before the approval card.
 
@@ -91,7 +92,7 @@ Prepare a short approval packet showing:
 - Vertical slice, task/dependency graph, and review findings
 - Residual risks, concurrency cap (with `parallelismRationale` above 5), repair limits, live spending cap, merge policy, and deployment boundary
 
-Stage **only intended** planning/evaluation files and commit the reviewed contract locally. Do not accidentally include unrelated work or secrets. Capture the full commit SHA with `git rev-parse HEAD` and keep it unchanged until the approval decision.
+Run `futari:unslop` over `docs/futari/*.md` in one pass, then rerun `node .futari/plan-gate.mjs check`. Stage **only intended** planning/evaluation files and commit the reviewed contract locally. Do not accidentally include unrelated work or secrets. Capture the full commit SHA with `git rev-parse HEAD` and keep it unchanged until the approval decision.
 
 ## 7. Native Claude Code approval card
 
