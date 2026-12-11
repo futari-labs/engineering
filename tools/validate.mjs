@@ -13,6 +13,8 @@ assert.equal(manifest.name, 'futari');
 assert.equal(manifest.dependencies, undefined, 'futari bundles its skills and depends on no other plugin');
 assert.equal(market.allowCrossMarketplaceDependenciesOn, undefined);
 assert.equal(market.plugins[0].version, manifest.version, 'marketplace and plugin versions must match');
+assert.equal(manifest.license, 'MIT');
+assert.ok(read('LICENSE').startsWith('MIT License\n'), 'repository LICENSE is the MIT text');
 for (const name of ['bootstrap','execute']) {
   const skill = read(`plugins/futari/skills/${name}/SKILL.md`);
   assert.ok(skill.startsWith(`---\nname: ${name}\n`));

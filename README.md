@@ -33,7 +33,16 @@ Futari 2.0 bundles the skills it used to take from pstack, and your `pstack-mode
 
 A project bootstrapped by 1.x is not migrated. Its frozen playbook and `CLAUDE.md` invoke the separate pstack plugin's `poteto-mode`, and its plan has `schemaVersion: 1`. `/futari:bootstrap` and `/futari:execute` in 2.0 detect this and stop. Either:
 
-- **Finish it on 1.x.** Keep futari 1.1.0 and pstack installed, and do not run `claude plugin update futari@futarilabs`, until the project is done.
+- **Finish it on 1.x.** Pin the marketplace to the `v1.1.0` tag and keep pstack installed until the project is done:
+
+  ```bash
+  claude plugin marketplace remove futarilabs
+  claude plugin marketplace add futari-labs/engineering#v1.1.0
+  claude plugin marketplace add michael-denyer/pstack-claude
+  claude plugin install futari@futarilabs
+  ```
+
+  Switch back with `claude plugin marketplace remove futarilabs` and `claude plugin marketplace add futari-labs/engineering`.
 - **Re-plan it on 2.0.** Move the 1.x Futari files out of the repository: `.futari/`, `.agents/playbooks/futari-approved-plan.md`, `docs/futari/`, `.github/workflows/futari-contract.yml`, and the block between `<!-- FUTARI_BOOTSTRAP_BEGIN -->` and `<!-- FUTARI_BOOTSTRAP_END -->` in `CLAUDE.md`. Then run `/futari:bootstrap` and carry over the decisions you want to keep. The new plan needs its own approval.
 
 ## Start a product repository
@@ -194,3 +203,7 @@ Worktree cleanup is deliberately conservative, so some worktrees are kept and re
 - An acquire interrupted during checkout leaves its worktree locked; Futari reports it and never unlocks it.
 - The helper needs `ps`, or `/proc` on Linux, to read process start times; without either, it changes nothing and exits.
 - There is a millisecond window between the last local check and `git worktree remove`. Git's own refusal to remove modified or untracked trees covers part of that window, but not new ignored files.
+
+## License
+
+MIT; see [LICENSE](LICENSE). The bundled poteto-mode skills keep their upstream MIT notices; see [NOTICE.md](NOTICE.md).

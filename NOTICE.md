@@ -10,3 +10,5 @@ The Futari plugin bundles skills, playbooks, agents, scripts, and a SessionStart
 | `thermos`, `thermo-nuclear-review`, `thermo-nuclear-code-quality-review`, and their subagent definitions | [cursor/plugins/thermos](https://github.com/cursor/plugins/tree/main/thermos) | (c) 2026 Cursor | [MIT](plugins/futari/skills/poteto-mode/references/licenses/LICENSE-thermos) |
 
 Futari's changes to the fork: support for runtimes other than Claude Code was removed (Codex, Pi, OMP, Copilot, Muse, MiniMax, Antigravity, Kimi, Grok, OpenCode, DeepSeek), skill and agent references moved from the `pstack:` namespace to `futari:`, and the SessionStart hook was reduced to Claude Code. Skill names, the `pstack-models.md` model sheet, and skill content are otherwise unchanged.
+
+Futari's own code (`bootstrap`, `execute`, the project template, and `tools/`) and its changes to the fork are (c) 2026 Futari Labs under the same MIT license; see [LICENSE](LICENSE).
