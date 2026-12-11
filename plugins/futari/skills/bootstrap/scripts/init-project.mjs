@@ -34,6 +34,21 @@ function assertSafe(relative) {
 }
 
 const planPath = assertSafe('.futari/plan.json');
+// --refresh-controls: on a next-plan branch, bring the checker and its workflow up to this plugin's
+// template. They are protected files, so the change is part of the contract the human approves.
+if (process.argv.includes('--refresh-controls')) {
+  if (!fs.existsSync(planPath)) throw new Error('No Futari plan here; run without --refresh-controls to initialize.');
+  const controls = ['.futari/plan-gate.mjs', '.futari/ci-check.mjs', '.futari/worktrees.mjs', '.github/workflows/futari-contract.yml'];
+  const changed = controls.filter(relative => {
+    const full = assertSafe(relative);
+    if (fs.existsSync(full) && fs.readFileSync(full, 'utf8') === payload.files[relative]) return false;
+    fs.mkdirSync(path.dirname(full), { recursive: true });
+    fs.writeFileSync(full, payload.files[relative], { mode: 0o644 });
+    return true;
+  });
+  console.log(changed.length ? `Refreshed from the plugin template: ${changed.join(', ')}` : 'Control files already match the plugin template.');
+  process.exit(0);
+}
 if (fs.existsSync(planPath)) {
   console.log('Existing Futari plan found. No files changed. Resume /futari:bootstrap or verify the approved plan before /futari:execute.');
   process.exit(0);

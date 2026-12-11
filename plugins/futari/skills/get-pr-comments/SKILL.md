@@ -1,5 +1,6 @@
 ---
 name: get-pr-comments
+user-invocable: false
 description: Fetch and summarize review comments from the active pull request
 ---
 

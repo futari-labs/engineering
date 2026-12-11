@@ -1,5 +1,6 @@
 ---
 name: typescript-best-practices
+user-invocable: false
 description: TypeScript best practices. Use when reading or editing any .ts or .tsx file.
 paths: ["**/*.ts", "**/*.tsx"]
 ---

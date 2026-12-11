@@ -1,5 +1,6 @@
 ---
 name: fix-merge-conflicts
+user-invocable: false
 description: Resolve merge conflicts non-interactively, validate build and tests, and finalize conflict resolution
 ---
 

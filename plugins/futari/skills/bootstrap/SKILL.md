@@ -34,7 +34,7 @@ The bundled skills live beside this one, at `${CLAUDE_SKILL_DIR}/../<name>/SKILL
 
 ## 1. Inspect and initialize the project
 
-1. Find the Git root. Inspect `git status`, remote/default branch, `CLAUDE.md`, any existing `AGENTS.md`, and `.futari/` or `docs/futari/` files. If a plan already exists, **resume it** rather than reinitializing or replacing it. If `.futari/plan.json` has a `schemaVersion` other than 2 or no `futari` block, the project was planned with Futari 1.x and its frozen playbook and `CLAUDE.md` invoke the separate pstack plugin's `poteto-mode`. Stop and tell the user to finish it with Futari 1.1.0 and pstack, or re-plan it as the README's "Upgrading from 1.x" section describes; do not edit the frozen files to make it fit.
+1. Find the Git root. Inspect `git status`, remote/default branch, `CLAUDE.md`, any existing `AGENTS.md`, and `.futari/` or `docs/futari/` files. If a plan already exists, never reinitialize it. A plan that is not approved yet: **resume it**. An approved plan with `$ARGUMENTS` naming new scope: start the **next plan** (see Next plan below). An approved plan with `resume` or no argument: continue a next plan in progress (a `futari/plan-*` branch, or one recorded in `PROGRESS.md`), or else report that the plan is approved and point to `/futari:execute`. If `.futari/plan.json` has a `schemaVersion` other than 2 or no `futari` block, the project was planned with Futari 1.x and its frozen playbook and `CLAUDE.md` invoke the separate pstack plugin's `poteto-mode`. Stop and tell the user to finish it with Futari 1.1.0 and pstack, or re-plan it as the README's "Upgrading from 1.x" section describes; do not edit the frozen files to make it fit.
 2. For a new plan, run `node "${CLAUDE_SKILL_DIR}/scripts/init-project.mjs"` from the project Git root. Review its report. It preserves existing project material and adds planning templates and the Futari project playbook.
 3. Record the Claude Code version and the Futari plugin version (`version` in `${CLAUDE_SKILL_DIR}/../../.claude-plugin/plugin.json`) in `docs/futari/HANDOFF.md`. Do not record machine-specific plugin paths there: the file is frozen at approval, and execution resolves paths from the running plugin. If `claude plugin list` shows `pstack@pstack-claude` enabled, tell the user it duplicates the bundled skills and routing hook and should be uninstalled.
 4. Inspect required `git`, Node.js 22+, pnpm, and authenticated `gh` access. Investigate optional tools only if the architecture requires them. Credentials can remain pending during discovery, but blockers must be resolved or clearly identified before the final approval card.
@@ -99,7 +99,7 @@ Run `futari:unslop` over `docs/futari/*.md` in one pass, then rerun `node .futar
 This is a mandatory human checkpoint. Do not merely print a Markdown menu and treat the next response as approval. Use the **real `AskUserQuestion` tool** in the interactive Claude Code terminal with **one question**, `multiSelect: false`:
 
 - Header: `Plan review`
-- Question: `Approve FutariLabs plan <planId> at commit <short SHA> for execution under the displayed scope and limits?`
+- Question: `Approve FutariLabs plan <planId> at commit <short SHA> for execution under the displayed scope and limits?` For a next plan, add `, replacing approved plan <previous planId>,` after the commit.
 - Option `Approve plan` — `Freeze the reviewed contract and permit its approved execution handoff.`
 - Option `Request changes` — `Return to design and revise the plan before approval.`
 - Option `Not now` — `Leave the plan unapproved.`
@@ -113,18 +113,27 @@ Show the approval packet immediately before the card. Only the returned **`Appro
 3. Run the existing gate's approval operation with the observed name, passed as one safely quoted argument. Then commit **only** the generated approval record, preserving unrelated staged/unstaged files:
 
    ```bash
-   node .futari/plan-gate.mjs approve --by "$(git config user.name)"
+   node .futari/plan-gate.mjs approve --by "$(git config user.name)"   # next plan: add --replace
    git add -- .futari/approval.json
    git commit --only -m "Record approved FutariLabs execution contract" -- .futari/approval.json
    node .futari/plan-gate.mjs verify
    ```
 
-4. If a command fails, report the exact cause and file state; do not invent or modify approvals to work around errors. Never use `approve --replace` automatically.
-5. Ensure that the approved baseline reaches the target GitHub default branch before `/futari:execute`. Respect repo and tool permissions. If `main` is protected, create a bootstrap branch and PR when authorized; wait for its required checks and merge. Never push directly through protected `main` or change repository rules as a workaround.
+4. If a command fails, report the exact cause and file state; do not invent or modify approvals to work around errors. Use `approve --replace` only for a next plan, after the `Approve plan` selection on a card that names the plan being replaced; never otherwise.
+5. For a next plan, push its branch and open a PR titled `PLAN: <planId> <short summary>` whose body carries one `Futari-Plan: <planId>` line, no `Futari-Task:` line, and the approval packet. The contract check validates it as a plan PR. Merging it is the user's review of the replacement, so tell them to merge it **with a merge commit, not squash or rebase**, and then run `/futari:execute`. The approval names the branch commit it approved, which must stay in the default branch's history. For a first plan, ensure that the approved baseline reaches the target GitHub default branch before `/futari:execute`. Respect repo and tool permissions. If `main` is protected, create a bootstrap branch and PR when authorized, to be merged with a merge commit for the same reason; wait for its required checks and merge. Never push directly through protected `main` or change repository rules as a workaround.
 6. Report the approved plan ID, commit, approval verification result, and any remaining GitHub publication step. Invite the user to invoke `/futari:execute` only when the approved baseline is available on the default branch.
 
 **The user should choose one option in the terminal card, not type manual approval commands.** The script/commit calls above are the skill's implementation steps, not instructions to ask the user to execute.
 
+## Next plan
+
+When the project already has an approved plan and the user brings new scope, plan the change as the next plan; there is no separate amendment process.
+
+1. Run `node .futari/plan-gate.mjs verify` and reconcile the current plan with GitHub. Tasks of the current plan that are not merged must finish first, or move into the next plan with the user's agreement. Never drop them silently.
+2. Create the branch `futari/plan-<new planId>` from the up-to-date default branch. Choose a new `planId`, such as `<name>-v2`, and set `futari.version` to the running plugin version. Run `node "${CLAUDE_SKILL_DIR}/scripts/init-project.mjs" --refresh-controls` to bring the gate, CI scripts, worktree helper, and contract workflow up to this plugin's template. If it reports changes, list them in the approval packet. If the project's previous `.futari/plan-gate.mjs` had no `ci-plan` command (projects bootstrapped with Futari 2.0.0), tell the user the old contract check will fail this one plan PR by design and must be merged by hand; later plan PRs pass it.
+3. Carry everything forward, then change what the new scope needs. Keep existing requirement, evaluation, and task IDs; new ones continue the numbering. Mark each task the earlier plan delivered as `"done": { "plan": "<previous planId>", "pr": <number> }`: it keeps covering its requirements and evaluations, and execution skips it. A requirement the new scope contradicts is changed openly, with the reason in `DECISIONS.md`, never by quietly editing its evaluation.
+4. Run steps 2 to 7 for the delta: discovery, architecture, evaluations, tasks, independent review, and the approval card. Then land it as a plan PR (step 7.5).
+
 ## Resume and change requests
 
-For `/futari:bootstrap resume`, apply the Futari 1.x check in step 1 first, then read `docs/futari/PROGRESS.md`, `DECISIONS.md`, `.futari/plan.json`, current Git and approval state. Continue from the earliest unresolved decision. If an approval already exists and verifies, do not create another approval. Material scope, architecture, evaluation, or permission changes to an approved contract require a separately reviewed change request and new approved baseline. Never treat past assistant messages as consent to a changed plan.
+For `/futari:bootstrap resume`, apply the Futari 1.x check in step 1 first, then read `docs/futari/PROGRESS.md`, `DECISIONS.md`, `.futari/plan.json`, current Git and approval state. Continue from the earliest unresolved decision. If an approval already exists and verifies, do not create another approval. Material scope, architecture, evaluation, or permission changes to an approved contract are planned as the next plan and land through a plan PR. Never treat past assistant messages as consent to a changed plan.

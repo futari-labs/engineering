@@ -267,3 +267,185 @@ test('the gate, ci-check, and worktree helper still run when invoked through a s
   assert.equal(preserved.status, 1, `${preserved.stdout}${preserved.stderr}`);
   assert.match(preserved.stderr, /cannot confirm that .* is this script; nothing was checked/);
 });
+
+test('the routing hook is opt-in: it injects only when the effective sheet says session hook: on', async t => {
+  const pluginRoot = path.join(root, 'plugins/futari');
+  const home = path.join(scratchRoot, 'hook-home');
+  const project = repo('hook-project');
+  const runHook = () => spawnSync('sh', [path.join(pluginRoot, 'hooks/session-start.sh')], {
+    env: { ...process.env, CLAUDE_PLUGIN_ROOT: pluginRoot, CLAUDE_CONFIG_DIR: home, CLAUDE_PROJECT_DIR: project.dir }, encoding: 'utf8',
+  });
+  const userSheet = text => { fs.mkdirSync(home, { recursive: true }); fs.writeFileSync(path.join(home, 'pstack-models.md'), text); };
+  const cases = [
+    ['no sheet stays quiet', () => {}, false],
+    ['a sheet without the line stays quiet', () => userSheet('# sheet\n\nbug-fix: opus\n'), false],
+    ['session hook: off stays quiet', () => userSheet('session hook: off\n'), false],
+    ['session hook: on injects', () => userSheet('session hook: on\n'), true],
+    ['a project sheet replaces the user sheet', () => { userSheet('session hook: on\n'); project.write('.claude/pstack-models.md', 'session hook: off\n'); }, false],
+  ];
+  for (const [name, arrange, injects] of cases) {
+    await t.test(name, () => {
+      fs.rmSync(home, { recursive: true, force: true });
+      fs.rmSync(path.join(project.dir, '.claude'), { recursive: true, force: true });
+      arrange();
+      const result = runHook();
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(result.stdout.includes('futari:poteto-mode'), injects, result.stdout);
+    });
+  }
+});
+
+// The next plan after an approved one: tasks the earlier plan delivered are marked done, the new
+// contract is approved on a branch, and the PR that lands it is titled "PLAN: <planId>".
+function nextPlan(r, { planId = 'lifecycle-v2', mutate } = {}) {
+  const base = r.git('rev-parse', 'HEAD');
+  r.git('checkout', '-q', '-b', `futari/plan-${planId}`);
+  const plan = {
+    ...r.plan, planId,
+    requirements: [...r.plan.requirements, { id: 'REQ-002', description: 'Farewell', acceptanceCriteria: ['Prints goodbye'] }],
+    evaluations: [...r.plan.evaluations, { ...r.plan.evaluations[0], id: 'EV-002', requirementIds: ['REQ-002'], description: 'Farewell eval' }],
+    tasks: [
+      { ...r.plan.tasks[0], done: { plan: PLAN_ID, pr: 1 } },
+      { ...r.plan.tasks[0], id: 'P-002', title: 'Farewell slice', requirementIds: ['REQ-002'], evalIds: ['EV-002'], dependsOn: ['P-001'] },
+    ],
+    verticalSliceTaskIds: ['P-002'],
+  };
+  r.write('.futari/plan.json', `${JSON.stringify(plan, null, 2)}\n`);
+  r.write('docs/futari/PRODUCT_SPEC.md', '# PRODUCT_SPEC.md\n\nGreeting, then farewell.\n');
+  mutate?.(r);
+  r.git('add', '-A');
+  r.git('commit', '-q', '-m', `Reviewed Futari contract ${planId}`);
+  const approval = r.gate('approve', '--by', 'Lifecycle Test', '--replace');
+  assert.equal(approval.status, 0, approval.stderr);
+  r.git('add', '--', '.futari/approval.json');
+  r.git('commit', '-q', '--only', '-m', 'Record approved FutariLabs execution contract', '--', '.futari/approval.json');
+  return base;
+}
+
+test('check accepts tasks an earlier plan delivered, with limits', async t => {
+  const r = readyRepo('done-rules');
+  const open = { ...r.plan.tasks[0], id: 'P-002', title: 'Next slice', dependsOn: ['P-001'] };
+  const done = { ...r.plan.tasks[0], done: { plan: 'older-v1', pr: 3 } };
+  const cases = [
+    ['a done task covers requirements while an open task does the new work', { tasks: [done, open], verticalSliceTaskIds: ['P-002'] }, 'PASS'],
+    ['a plan with only done tasks is rejected', { tasks: [done] }, 'at least one task that is not done'],
+    ['the vertical slice cannot be a done task', { tasks: [done, open], verticalSliceTaskIds: ['P-001'] }, 'Vertical slice task P-001 is already done'],
+    ['done must name the plan that delivered it', { tasks: [{ ...done, done: { pr: 3 } }, open], verticalSliceTaskIds: ['P-002'] }, 'P-001.done.plan'],
+  ];
+  for (const [name, extra, expected] of cases) {
+    await t.test(name, () => {
+      r.write('.futari/plan.json', JSON.stringify({ ...r.plan, ...extra }, null, 2));
+      const result = r.gate('check');
+      assert.equal(result.status === 0, expected === 'PASS', `${result.stdout}${result.stderr}`);
+      assert.ok(`${result.stdout}${result.stderr}`.includes(expected), `expected "${expected}" in ${result.stdout}${result.stderr}`);
+    });
+  }
+});
+
+const PLAN_TITLE = 'PLAN: lifecycle-v2 add a farewell';
+const PLAN_BODY = 'Replaces lifecycle-v1.\n\nFutari-Plan: lifecycle-v2\n';
+
+test('ci-check passes a plan PR that lands a newly approved contract', () => {
+  const r = approvedRepo('plan-pass');
+  const base = nextPlan(r);
+  const result = prCheck(r, { base, title: PLAN_TITLE, body: PLAN_BODY });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /PASS lifecycle-v2: new plan replaces lifecycle-v1, approved by Lifecycle Test/);
+});
+
+test('ci-check rejects plan PRs that break the rules', async t => {
+  const cases = [
+    { name: 'the same planId as the approved plan', plan: { planId: PLAN_ID }, title: `PLAN: ${PLAN_ID}`, body: `Futari-Plan: ${PLAN_ID}\n`, expected: /A plan PR introduces a new planId/ },
+    { name: 'a change to product code', plan: { mutate: r => r.write('src/hello.mjs', "console.log('hi');\n") }, expected: /product files belong in task PRs: src\/hello\.mjs/ },
+    { name: 'a change to the checker', plan: { mutate: r => r.write('.futari/worktrees.mjs', `${r.read('.futari/worktrees.mjs')}\n// loosened\n`) }, expected: /A plan PR must not change \.futari\/worktrees\.mjs/ },
+    { name: 'a title that does not match the marker', title: 'PLAN: something-else', expected: /Plan PR title must start with "PLAN: lifecycle-v2"/ },
+    { name: 'a Futari-Task marker', body: `${PLAN_BODY}Futari-Task: P-002\n`, expected: /A plan PR carries no Futari-Task marker/ },
+    {
+      name: 'an approval not recorded on the branch',
+      after: r => { r.git('rm', '-q', '--cached', '.futari/approval.json'); r.git('commit', '-q', '-m', 'drop approval'); },
+      expected: /Missing or non-regular protected file in [0-9a-f]{40}: \.futari\/approval\.json/,
+    },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, () => {
+      const r = approvedRepo(`plan-${cases.indexOf(c)}`);
+      const base = nextPlan(r, c.plan);
+      c.after?.(r);
+      const result = prCheck(r, { base, title: c.title ?? PLAN_TITLE, body: c.body ?? PLAN_BODY });
+      assert.equal(result.status, 1, `${result.stdout}${result.stderr}`);
+      assert.match(result.stderr, c.expected);
+    });
+  }
+});
+
+test('a task an earlier plan delivered takes no new task PRs', () => {
+  const r = approvedRepo('plan-done-task');
+  nextPlan(r);
+  const base = r.git('rev-parse', 'HEAD');
+  const result = r.gate('ci', '--base', base, '--task', 'P-001');
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /P-001 was delivered by plan lifecycle-v1; it takes no new PRs/);
+});
+
+test('the contract workflow passes the PR that introduces the first baseline and checks the rest', () => {
+  const workflow = JSON.parse(fs.readFileSync(path.join(root, 'plugins/futari/skills/bootstrap/assets/repo-template.json'), 'utf8')).files['.github/workflows/futari-contract.yml'];
+  const lines = workflow.split('\n');
+  const start = lines.findIndex(line => line.trim() === 'run: |') + 1;
+  const indent = lines[start].match(/^ */)[0];
+  const script = lines.slice(start).filter((line, i, all) => all.slice(0, i + 1).every(l => l.startsWith(indent) || !l.trim())).map(l => l.slice(indent.length)).join('\n');
+  const empty = repo('workflow-first');
+  empty.write('README.md', '# app\n');
+  empty.git('add', '-A');
+  empty.git('commit', '-q', '-m', 'app');
+  const runner = path.join(scratchRoot, 'runner-temp');
+  fs.mkdirSync(runner, { recursive: true });
+  const first = empty.run('bash', ['-c', script], { BASE_SHA: empty.git('rev-parse', 'HEAD'), RUNNER_TEMP: runner });
+  assert.equal(first.status, 0, first.stderr);
+  assert.match(first.stdout, /introduces it/);
+
+  const approved = approvedRepo('workflow-approved');
+  const base = taskBranch(approved);
+  prCheck(approved, { base, title: TITLE, body: BODY });
+  const event = path.join(scratchRoot, 'workflow-approved-event.json');
+  const second = approved.run('bash', ['-c', script], { BASE_SHA: base, RUNNER_TEMP: runner, GITHUB_EVENT_PATH: event });
+  assert.equal(second.status, 0, second.stderr);
+  assert.match(second.stdout, /PASS lifecycle-v1\/P-001/);
+});
+
+test('init --refresh-controls rewrites only the checker files, and only in an existing project', () => {
+  const r = readyRepo('refresh');
+  r.write('.futari/ci-check.mjs', '// an older checker\n');
+  const spec = r.read('docs/futari/PRODUCT_SPEC.md');
+  assert.match(r.ok('node', [INIT, '--refresh-controls']), /Refreshed from the plugin template: \.futari\/ci-check\.mjs/);
+  assert.ok(r.read('.futari/ci-check.mjs').includes('function planPr('), 'current checker restored');
+  assert.equal(r.read('docs/futari/PRODUCT_SPEC.md'), spec, 'planning docs untouched');
+  assert.match(r.ok('node', [INIT, '--refresh-controls']), /already match/);
+  const empty = repo('refresh-empty');
+  const result = empty.run('node', [INIT, '--refresh-controls']);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /No Futari plan here/);
+});
+
+test('verify explains an approval lost to a squash merge', () => {
+  const r = approvedRepo('squash');
+  nextPlan(r);
+  r.git('checkout', '-q', 'main');
+  r.git('merge', '-q', '--squash', 'futari/plan-lifecycle-v2');
+  r.git('commit', '-q', '-m', 'PLAN: lifecycle-v2 (squashed)');
+  r.git('branch', '-q', '-D', 'futari/plan-lifecycle-v2');
+  r.git('reflog', 'expire', '--expire=now', '--all');
+  r.git('gc', '-q', '--prune=now');
+  const verify = r.gate('verify');
+  assert.notEqual(verify.status, 0);
+  assert.match(verify.stderr, /not in this branch's history\. A plan PR or baseline PR merged by squash or rebase drops it; merge those PRs with a merge commit\./);
+});
+
+test('a plan PR merged with a merge commit verifies on main', () => {
+  const r = approvedRepo('merge-commit');
+  nextPlan(r);
+  r.git('checkout', '-q', 'main');
+  r.git('merge', '-q', '--no-ff', '-m', 'Merge PLAN: lifecycle-v2', 'futari/plan-lifecycle-v2');
+  const verify = r.gate('verify');
+  assert.equal(verify.status, 0, verify.stderr);
+  assert.match(verify.stdout, /PASS lifecycle-v2/);
+});

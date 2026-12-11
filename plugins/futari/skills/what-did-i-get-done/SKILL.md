@@ -1,5 +1,6 @@
 ---
 name: what-did-i-get-done
+user-invocable: false
 description: Summarize authored commits over a user-specified time period into a concise update
 ---
 

@@ -77,6 +77,10 @@ for (const file of walk(plugin).filter(f => /\.(?:md|mjs|ts|json|sh)$/.test(f)))
   }
 }
 assert.deepEqual(problems, [], `bundled skill references:\n${problems.join('\n')}`);
+// The slash menu shows only the two commands plus help and model setup; the rest stay model-invocable.
+const visible = [...names].filter(name => fs.existsSync(path.join(plugin, 'skills', name, 'SKILL.md')) &&
+  !/^user-invocable: false$/m.test(fs.readFileSync(path.join(plugin, 'skills', name, 'SKILL.md'), 'utf8').split('\n---\n')[0])).sort();
+assert.deepEqual(visible, ['bootstrap', 'execute', 'poteto-help', 'setup-pstack'], 'only the entry points appear in the slash menu');
 const hooks = JSON.parse(read('plugins/futari/hooks/hooks.json')).hooks;
 assert.deepEqual(Object.keys(hooks), ['SessionStart'], 'only the SessionStart routing hook ships');
 console.log('Bundled skills: structure and reference checks passed');

@@ -1,5 +1,6 @@
 ---
 name: sharpen
+user-invocable: false
 description: "Make a task deeper, not bigger, then rewrite the prompt. Use for /sharpen."
 ---
 

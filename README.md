@@ -45,6 +45,10 @@ A project bootstrapped by 1.x is not migrated. Its frozen playbook and `CLAUDE.m
   Switch back with `claude plugin marketplace remove futarilabs` and `claude plugin marketplace add futari-labs/engineering`.
 - **Re-plan it on 2.0.** Move the 1.x Futari files out of the repository: `.futari/`, `.agents/playbooks/futari-approved-plan.md`, `docs/futari/`, `.github/workflows/futari-contract.yml`, and the block between `<!-- FUTARI_BOOTSTRAP_BEGIN -->` and `<!-- FUTARI_BOOTSTRAP_END -->` in `CLAUDE.md`. Then run `/futari:bootstrap` and carry over the decisions you want to keep. The new plan needs its own approval.
 
+### Upgrading from 2.0
+
+Nothing to do for plans in progress: 2.1 records the minor version difference and continues. The first next plan in a project bootstrapped with 2.0.0 also refreshes the project's contract checker. That project's old check fails that one `PLAN:` PR by design, so merge it by hand; later plan PRs pass.
+
 ## Start a product repository
 
 ```bash
@@ -69,6 +73,10 @@ For existing work:
 ```
 
 The planning artifacts are stored in each product repository, principally `docs/futari/`, `.futari/plan.json`, `.agents/playbooks/futari-approved-plan.md`, and evaluation files. A per-project `CLAUDE.md` explains the contract. A project `.claude/pstack-models.md` sheet with `session hook: off` keeps the bundled routing hook quiet during interactive discovery.
+
+## Build the next feature
+
+When a plan is finished, or you want to change it, run `/futari:bootstrap` again with what to add, for example `/futari:bootstrap add a --version flag`. Bootstrap plans it as the next plan on a branch. It carries the earlier requirements and evaluations forward, marks finished tasks done, asks the same kind of questions, and shows the approval card for the replacement. It then opens a PR titled `PLAN: <planId>`. The contract check accepts it only if the new contract was approved on that branch and the checker itself is unchanged. Merge it with a merge commit, not squash or rebase, because the approval names the branch commit it approved. Then run `/futari:execute`.
 
 ## Approve in the terminal — no manual approval commands
 
@@ -104,7 +112,7 @@ The skill verifies the frozen plan and the Futari version it was approved with, 
 
 Workers and reviewers run as foreground subagents, so Claude Code can ask you before a command it has not been allowed. To let them run unattended in the background, add the permission rules that bootstrap lists in `docs/futari/HANDOFF.md` to the project's `.claude/settings.json`; Futari never writes that file itself.
 
-Resume a later session with the same `/futari:execute` command. The executor must not regenerate approval or silently weaken the contract to make checks pass.
+With the default manual merge policy, execute never merges. When the next task needs a merge, it lists the merge-ready PRs and waits in the same session until you merge them, then carries on, through to the completion check. One `/futari:execute` runs the whole plan. Resume a later session with the same `/futari:execute` command. If you closed the session while it waited, it picks up from GitHub state. The executor must not regenerate approval or silently weaken the contract to make checks pass.
 
 ### Identifiers
 
@@ -124,13 +132,13 @@ Removal happens only when every check passes. The remote is queried before the r
 
 ## Bundled skills
 
-Bootstrap and execute invoke these through the Skill tool, and you can also run any of them directly, as in `/futari:poteto-mode` or `/futari:interrogate`:
+Bootstrap and execute invoke these through the Skill tool; you should rarely need them yourself. They are hidden from the slash menu, which shows only `/futari:bootstrap`, `/futari:execute`, `/futari:poteto-help`, and `/futari:setup-pstack`. To use one anyway, ask for it by name, such as "use interrogate on this diff", and Claude invokes it:
 
 - `poteto-mode` routes a task to one of its playbooks (feature, bug fix, refactoring, eval, prototype, shipping, worktree cleanup, and more) and runs the other skills as the steps need them. Execute hands the approved plan to it.
 - Design and review: `architect`, `interrogate`, `thermos`, `arena`, `swarm`, `blast-radius`, `how`, `why`. Bootstrap uses `architect` for the design sketch and `interrogate` for the independent review.
 - Code and prose quality: `tdd`, `deslop`, `no-comments`, `unslop`, `technical-writing`, the `principle-*` leaves, and the rest under `plugins/futari/skills/`.
 - Agents: `futari:poteto-agent`, `futari:comment-sicko`, and the two thermo-nuclear review subagents.
-- A SessionStart hook that injects the poteto-mode routing mandate unless the model sheet says `session hook: off`. `/futari:setup-pstack` writes the sheet, which keeps its `pstack-models.md` name.
+- A SessionStart hook that injects the poteto-mode routing mandate into every session, off unless your model sheet says `session hook: on`. `/futari:setup-pstack` writes the sheet, which keeps its `pstack-models.md` name.
 
 They are a hard fork of the pstack Claude Code port 0.9.145, with support for other runtimes removed and references moved to the `futari:` namespace. Skill names and content are otherwise unchanged. See [NOTICE.md](NOTICE.md) for attribution and licenses.
 
@@ -179,7 +187,7 @@ Try both **Request changes** (must not produce an approval file) and **Approve p
 
 ## Publish updates
 
-This is plugin version **2.0.0**. After merging changes to the GitHub repository, existing users can run:
+This is plugin version **2.1.0**. After merging changes to the GitHub repository, existing users can run:
 
 ```bash
 claude plugin marketplace update futarilabs
