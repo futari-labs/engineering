@@ -35,6 +35,7 @@ Show the actual loaded skill/playbook and plan digest once, then proceed. Readin
 - `.futari/worktrees.mjs` owns the worktree lifecycle; only you, the coordinator, run it. Create every worker, reviewer, and adversary worktree with `acquire`. Release each one with `release --lease <lease from the latest acquire>` as soon as its PR is merged or pushed and merge-ready, or its verdict is committed in the evidence file. Use `acquire --adopt` only when the user confirms the session holding a worktree has ended. The helper removes it in that call only when every safety check passes. Never remove a worktree it retained by any other means.
 - Issue and PR titles start with the task ID, as in `P-001: Implement authentication`. GitHub issue numbers are not task IDs.
 - Give each worker the full task brief from `docs/futari/templates/task-brief.md`, with `${CLAUDE_SKILL_DIR}/../poteto-mode/worker.md`, resolved to an absolute path, on its first line. Parent context is not assumed to propagate. Separate implementation and independent review ownership.
+- Run commands in a worktree with `git -C <worktree>` or absolute paths, never by moving the session's shell into it: a shell left there blocks the worktree's removal (`process-cwd`), and `cd <worktree> && …` commands match no simple permission rule.
 - Dispatch workers, reviewers, and adversaries as foreground subagents; to run several at once, start them in one message. A background agent cannot show a permission prompt, so any command not already allowed fails inside it and the task stalls. Use background dispatch only for a task whose commands (its `verificationCommands`, `git`, `gh`, and `node .futari/...`) the user has already allowed, as listed in `docs/futari/HANDOFF.md`. If an agent reports a refused command, rerun its work in the foreground rather than marking the task blocked.
 - Use the approved eval definitions, fixtures, thresholds, and commands. Record actual outputs/links and code revision. A missing live dependency or an inconclusive result does not pass.
 - Each PR uses `docs/futari/templates/pr-body.md`, one task ID, the plan ID, requirement/eval references, and `.futari/evidence/<TASK>.md`. Preserve its exact marker fields, including `Tested-Commit:` and `Verdict:`. Commit code before checks, then add an evidence-only commit. Only that task's evidence and PROGRESS.md may differ since the tested revision; rerun checks when any other inputs change.
@@ -47,8 +48,10 @@ Show the actual loaded skill/playbook and plan digest once, then proceed. Readin
 When nothing can proceed until the human merges, do not end the run. List the PRs to merge with their links and what each unblocks. Then start one background command, with the Bash tool's `run_in_background`, that exits as soon as any of them leaves the open state:
 
 ```bash
-while :; do for n in <PR numbers>; do s=$(gh pr view "$n" --json state -q .state) || { echo "gh failed for PR #$n"; exit 1; }; [ "$s" != OPEN ] && { echo "PR #$n $s"; exit 0; }; done; sleep 60; done
+node "${CLAUDE_SKILL_DIR}/scripts/wait-for-merge.mjs" <PR numbers>
 ```
+
+It is one `node` command, so it matches the permission rules `HANDOFF.md` lists, and it needs no shell loop. If the session refuses it, say which permission it needs and pause with a resume point rather than looping in the foreground.
 
 If it exits because `gh` failed, check the PR number and `gh auth status`, then start the wait again. When it reports a PR that is no longer open, re-run `node .futari/plan-gate.mjs verify`, fetch, reconcile issues, PRs, and worktrees, release finished worktrees, and continue with newly eligible tasks. When no task remains, go to the completion check. A PR closed without merging is a blocker to report, not a merge. Repeat until the completion condition is met. If the session ends while waiting, a later `/futari:execute` resumes from GitHub state.
 
