@@ -483,6 +483,11 @@ test('wait-for-merge exits on a merge or close, and on a gh failure instead of s
     assert.equal(r.status, 1);
     assert.match(r.stderr, /gh failed for PR #999: no such PR/);
   });
+  await t.test('a wait that reaches its limit exits 3 so it can be restarted', () => {
+    const r = wait(['OPEN'], ['--limit', '0', '9', '10']);
+    assert.equal(r.status, 3, r.stderr);
+    assert.equal(r.stdout.trim(), 'still open after 0 minutes: #9, #10');
+  });
   await t.test('bad arguments exit 2', () => {
     assert.equal(wait(['OPEN'], ['nine']).status, 2);
     assert.equal(wait(['OPEN'], []).status, 2);
