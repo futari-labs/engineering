@@ -124,13 +124,13 @@ Removal happens only when every check passes. The remote is queried before the r
 
 ## Bundled skills
 
-Bootstrap and execute invoke these through the Skill tool, and you can also run any of them directly, as in `/futari:poteto-mode` or `/futari:interrogate`:
+Bootstrap and execute invoke these through the Skill tool; you should rarely need them yourself. They are hidden from the slash menu, which shows only `/futari:bootstrap`, `/futari:execute`, `/futari:poteto-help`, and `/futari:setup-pstack`. To use one anyway, ask for it by name, such as "use interrogate on this diff", and Claude invokes it:
 
 - `poteto-mode` routes a task to one of its playbooks (feature, bug fix, refactoring, eval, prototype, shipping, worktree cleanup, and more) and runs the other skills as the steps need them. Execute hands the approved plan to it.
 - Design and review: `architect`, `interrogate`, `thermos`, `arena`, `swarm`, `blast-radius`, `how`, `why`. Bootstrap uses `architect` for the design sketch and `interrogate` for the independent review.
 - Code and prose quality: `tdd`, `deslop`, `no-comments`, `unslop`, `technical-writing`, the `principle-*` leaves, and the rest under `plugins/futari/skills/`.
 - Agents: `futari:poteto-agent`, `futari:comment-sicko`, and the two thermo-nuclear review subagents.
-- A SessionStart hook that injects the poteto-mode routing mandate unless the model sheet says `session hook: off`. `/futari:setup-pstack` writes the sheet, which keeps its `pstack-models.md` name.
+- A SessionStart hook that injects the poteto-mode routing mandate into every session, off unless your model sheet says `session hook: on`. `/futari:setup-pstack` writes the sheet, which keeps its `pstack-models.md` name.
 
 They are a hard fork of the pstack Claude Code port 0.9.145, with support for other runtimes removed and references moved to the `futari:` namespace. Skill names and content are otherwise unchanged. See [NOTICE.md](NOTICE.md) for attribution and licenses.
 

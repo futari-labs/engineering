@@ -1,5 +1,6 @@
 ---
 name: deslop
+user-invocable: false
 description: Remove AI-generated code slop and clean up code style
 ---
 

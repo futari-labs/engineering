@@ -1,5 +1,6 @@
 ---
 name: unslop
+user-invocable: false
 description: Cut AI tells from any writing.
 ---
 

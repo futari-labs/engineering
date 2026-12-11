@@ -1,8 +1,9 @@
 #!/bin/sh
 set -eu
 
-# Claude Code SessionStart hook: inject the poteto-mode routing mandate unless
-# the model sheet says `session hook: off`.
+# Claude Code SessionStart hook: inject the poteto-mode routing mandate only when
+# the model sheet opts in with `session hook: on`. Futari's two commands invoke
+# the skills they need, so routing every session is opt-in.
 sheet="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/pstack-models.md"
 # A sheet committed with the project replaces the user's in that project.
 # Claude Code may start in a subdirectory, so look at the repository root.
@@ -12,13 +13,13 @@ if [ -n "${CLAUDE_PROJECT_DIR:-}" ]; then
 fi
 reader="${CLAUDE_PLUGIN_ROOT}/skills/setup-pstack/scripts/read-sheet.sh"
 
-# A sheet that cannot be decoded counts as missing, so injection stays on.
+# A sheet that cannot be decoded counts as missing, so injection stays off.
 if [ -f "$sheet" ] && [ -r "$sheet" ] && normalized=$(sh "$reader" "$sheet"); then
   :
 else
   normalized=
 fi
-if printf '%s\n' "$normalized" | grep -qx 'session hook: off'; then
+if ! printf '%s\n' "$normalized" | grep -qx 'session hook: on'; then
   exit 0
 fi
 

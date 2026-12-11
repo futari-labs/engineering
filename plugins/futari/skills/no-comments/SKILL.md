@@ -1,5 +1,6 @@
 ---
 name: no-comments
+user-invocable: false
 description: "Spawn the comment-sicko subagent, fix accepted findings, and offer encodings for claimed constraints."
 ---
 

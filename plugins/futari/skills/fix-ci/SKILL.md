@@ -1,5 +1,6 @@
 ---
 name: fix-ci
+user-invocable: false
 description: Find failing PR checks, inspect logs or external check links, and apply focused fixes
 ---
 

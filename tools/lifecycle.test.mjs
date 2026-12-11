@@ -267,3 +267,30 @@ test('the gate, ci-check, and worktree helper still run when invoked through a s
   assert.equal(preserved.status, 1, `${preserved.stdout}${preserved.stderr}`);
   assert.match(preserved.stderr, /cannot confirm that .* is this script; nothing was checked/);
 });
+
+test('the routing hook is opt-in: it injects only when the effective sheet says session hook: on', async t => {
+  const pluginRoot = path.join(root, 'plugins/futari');
+  const home = path.join(scratchRoot, 'hook-home');
+  const project = repo('hook-project');
+  const runHook = () => spawnSync('sh', [path.join(pluginRoot, 'hooks/session-start.sh')], {
+    env: { ...process.env, CLAUDE_PLUGIN_ROOT: pluginRoot, CLAUDE_CONFIG_DIR: home, CLAUDE_PROJECT_DIR: project.dir }, encoding: 'utf8',
+  });
+  const userSheet = text => { fs.mkdirSync(home, { recursive: true }); fs.writeFileSync(path.join(home, 'pstack-models.md'), text); };
+  const cases = [
+    ['no sheet stays quiet', () => {}, false],
+    ['a sheet without the line stays quiet', () => userSheet('# sheet\n\nbug-fix: opus\n'), false],
+    ['session hook: off stays quiet', () => userSheet('session hook: off\n'), false],
+    ['session hook: on injects', () => userSheet('session hook: on\n'), true],
+    ['a project sheet replaces the user sheet', () => { userSheet('session hook: on\n'); project.write('.claude/pstack-models.md', 'session hook: off\n'); }, false],
+  ];
+  for (const [name, arrange, injects] of cases) {
+    await t.test(name, () => {
+      fs.rmSync(home, { recursive: true, force: true });
+      fs.rmSync(path.join(project.dir, '.claude'), { recursive: true, force: true });
+      arrange();
+      const result = runHook();
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(result.stdout.includes('futari:poteto-mode'), injects, result.stdout);
+    });
+  }
+});

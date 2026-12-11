@@ -1,5 +1,6 @@
 ---
 name: bro
+user-invocable: false
 description: Restate the last message in plain human language, with no jargon. Use for /bro or when asked to say it plainly.
 ---
 

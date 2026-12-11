@@ -7,6 +7,8 @@ description: Guides users through pstack setup, /poteto-mode, and picking the sk
 
 Answer the user's question about pstack, hand them a prompt they can send, and link the file the answer came from. For a help question, don't start the work. The user asked how, and a pstack run spends real tokens, so let them send the prompt.
 
+In Futari, most users need only `/futari:bootstrap` to plan and `/futari:execute` to build, and those two invoke the other skills themselves. Only those two, this skill, and `/futari:setup-pstack` appear in the slash menu. Every other skill here is hidden from the menu but still available: the user asks for it by name in plain words, such as "use interrogate on this diff", and Claude invokes it. Write example prompts that way, not as slash commands. Point a user who is starting a project to `/futari:bootstrap` before any other skill.
+
 A message that asks for work, such as "use pstack to fix this bug", is not a help question. Read [`poteto-mode`](../poteto-mode/SKILL.md) and do the work under it.
 
 This file maps questions to the installed skills, playbooks, and platform mappings that own the answers. Read the matching source before answering. Its instructions take precedence over this map and any upstream guide, which describes Cursor and may differ from this port. The local links point into the installed plugin, so give the user the file's public copy: `https://github.com/futari-labs/engineering/blob/main/plugins/futari/` followed by its path relative to the plugin root.
@@ -35,7 +37,7 @@ When the model sheet is missing and it matters, ask whether the user wants to pi
 ## Get set up
 
 1. These skills ship in the Futari plugin for Claude Code. Give the install commands from the [Futari README](https://github.com/futari-labs/engineering/blob/main/README.md#install-once-per-developer).
-2. Read [`/setup-pstack`](../setup-pstack/SKILL.md) before explaining model choices, effort, sheet loading, or automatic routing. For a bundled routing hook or extension, use its persistent `session hook: off` setting in the current runtime's sheet to turn routing off. After the model sheet, it offers once each to generate a verification skill and a formal verification skill for the project, unless the project already has one.
+2. Read [`/setup-pstack`](../setup-pstack/SKILL.md) before explaining model choices, effort, sheet loading, or automatic routing. For a bundled routing hook or extension, routing is off unless the sheet says `session hook: on`; turn it on or off there. After the model sheet, it offers once each to generate a verification skill and a formal verification skill for the project, unless the project already has one.
 3. Offer a first task prompt with a goal and a check that can pass or fail, per [`references/prompting.md`](references/prompting.md). Slash commands take the plugin namespace, as in `/futari:poteto-mode`.
 
 If cost is the worry, say where the tokens go and how to spend fewer. pstack spends extra tokens on subagents and review panels. Rerun `/setup-pstack` and pick a lower effort or cheaper models. A role set to `auto` or `inherit-parent` runs on the chat's model, which costs less when the chat runs on a cheaper model. A shorter panel list runs fewer subagents, one for each entry. Save `/poteto-mode` for work that needs rigor.
