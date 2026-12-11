@@ -449,3 +449,47 @@ test('a plan PR merged with a merge commit verifies on main', () => {
   assert.equal(verify.status, 0, verify.stderr);
   assert.match(verify.stdout, /PASS lifecycle-v2/);
 });
+
+test('wait-for-merge exits on a merge or close, and on a gh failure instead of spinning', async t => {
+  const WAIT = path.join(root, 'plugins/futari/skills/execute/scripts/wait-for-merge.mjs');
+  const bin = path.join(scratchRoot, 'fake-gh-bin');
+  fs.mkdirSync(bin, { recursive: true });
+  // A fake gh: prints the next line of $GH_STATES for each call; FAIL makes it exit 1.
+  fs.writeFileSync(path.join(bin, 'gh'), '#!/bin/sh\nn=$(cat "$GH_COUNT" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "$GH_COUNT"\ns=$(sed -n "${n}p" "$GH_STATES"); [ -n "$s" ] || s=$(tail -n 1 "$GH_STATES")\n[ "$s" = FAIL ] && { echo "no such PR" >&2; exit 1; }\necho "$s"\n', { mode: 0o755 });
+  const wait = (states, args) => {
+    const file = path.join(scratchRoot, `gh-states-${Math.random()}`);
+    fs.writeFileSync(file, `${states.join('\n')}\n`);
+    return spawnSync('node', [WAIT, '--interval', '0', ...args], {
+      encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, GH_STATES: file, GH_COUNT: `${file}.count` },
+    });
+  };
+  await t.test('open, then merged', () => {
+    const r = wait(['OPEN', 'OPEN', 'MERGED'], ['9']);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout.trim(), 'PR #9 MERGED');
+  });
+  await t.test('closed without merging is reported, not hidden', () => {
+    const r = wait(['CLOSED'], ['9']);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout.trim(), 'PR #9 CLOSED');
+  });
+  await t.test('the first of several PRs to leave the open state', () => {
+    const r = wait(['OPEN', 'MERGED'], ['9', '10']);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout.trim(), 'PR #10 MERGED');
+  });
+  await t.test('a gh failure exits 1 with a message', () => {
+    const r = wait(['FAIL'], ['999']);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /gh failed for PR #999: no such PR/);
+  });
+  await t.test('a wait that reaches its limit exits 3 so it can be restarted', () => {
+    const r = wait(['OPEN'], ['--limit', '0', '9', '10']);
+    assert.equal(r.status, 3, r.stderr);
+    assert.equal(r.stdout.trim(), 'still open after 0 minutes: #9, #10');
+  });
+  await t.test('bad arguments exit 2', () => {
+    assert.equal(wait(['OPEN'], ['nine']).status, 2);
+    assert.equal(wait(['OPEN'], []).status, 2);
+  });
+});

@@ -187,7 +187,7 @@ Try both **Request changes** (must not produce an approval file) and **Approve p
 
 ## Publish updates
 
-This is plugin version **2.1.0**. After merging changes to the GitHub repository, existing users can run:
+This is plugin version **2.1.1**. After merging changes to the GitHub repository, existing users can run:
 
 ```bash
 claude plugin marketplace update futarilabs
