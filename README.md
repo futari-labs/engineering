@@ -76,7 +76,7 @@ The planning artifacts are stored in each product repository, principally `docs/
 
 ## Build the next feature
 
-When a plan is finished, or you want to change it, run `/futari:bootstrap` again with what to add, for example `/futari:bootstrap add a --version flag`. Bootstrap plans it as the next plan on a branch. It carries the earlier requirements and evaluations forward, marks finished tasks done, asks the same kind of questions, and shows the approval card for the replacement. It then opens a PR titled `PLAN: <planId>`. The contract check accepts it only if the new contract was approved on that branch and the checker itself is unchanged. Merge it, then run `/futari:execute`.
+When a plan is finished, or you want to change it, run `/futari:bootstrap` again with what to add, for example `/futari:bootstrap add a --version flag`. Bootstrap plans it as the next plan on a branch. It carries the earlier requirements and evaluations forward, marks finished tasks done, asks the same kind of questions, and shows the approval card for the replacement. It then opens a PR titled `PLAN: <planId>`. The contract check accepts it only if the new contract was approved on that branch and the checker itself is unchanged. Merge it with a merge commit, not squash or rebase, because the approval names the branch commit it approved. Then run `/futari:execute`.
 
 ## Approve in the terminal — no manual approval commands
 

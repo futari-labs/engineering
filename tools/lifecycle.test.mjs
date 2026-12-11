@@ -425,3 +425,27 @@ test('init --refresh-controls rewrites only the checker files, and only in an ex
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /No Futari plan here/);
 });
+
+test('verify explains an approval lost to a squash merge', () => {
+  const r = approvedRepo('squash');
+  nextPlan(r);
+  r.git('checkout', '-q', 'main');
+  r.git('merge', '-q', '--squash', 'futari/plan-lifecycle-v2');
+  r.git('commit', '-q', '-m', 'PLAN: lifecycle-v2 (squashed)');
+  r.git('branch', '-q', '-D', 'futari/plan-lifecycle-v2');
+  r.git('reflog', 'expire', '--expire=now', '--all');
+  r.git('gc', '-q', '--prune=now');
+  const verify = r.gate('verify');
+  assert.notEqual(verify.status, 0);
+  assert.match(verify.stderr, /not in this branch's history\. A plan PR or baseline PR merged by squash or rebase drops it; merge those PRs with a merge commit\./);
+});
+
+test('a plan PR merged with a merge commit verifies on main', () => {
+  const r = approvedRepo('merge-commit');
+  nextPlan(r);
+  r.git('checkout', '-q', 'main');
+  r.git('merge', '-q', '--no-ff', '-m', 'Merge PLAN: lifecycle-v2', 'futari/plan-lifecycle-v2');
+  const verify = r.gate('verify');
+  assert.equal(verify.status, 0, verify.stderr);
+  assert.match(verify.stdout, /PASS lifecycle-v2/);
+});
