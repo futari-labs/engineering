@@ -93,6 +93,8 @@ Inside the same product repository:
 
 The skill verifies the frozen plan and the Futari version it was approved with, reconciles existing issues/PRs/worktrees, and invokes the bundled `futari:poteto-mode` skill with the repository-specific playbook. It begins with an integrated vertical slice before running independent tasks in parallel, at most 5 concurrent agents (workers and reviewers) by default, or up to 8 when the human chose more during bootstrap. Each task carries requirement, evaluation, scope, and verification identifiers into its issue, worker brief, PR, and evidence.
 
+Workers and reviewers run as foreground subagents, so Claude Code can ask you before a command it has not been allowed. To let them run unattended in the background, add the permission rules that bootstrap lists in `docs/futari/HANDOFF.md` to the project's `.claude/settings.json`; Futari never writes that file itself.
+
 Resume a later session with the same `/futari:execute` command. The executor must not regenerate approval or silently weaken the contract to make checks pass.
 
 ### Identifiers
